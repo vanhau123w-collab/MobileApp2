@@ -1,7 +1,9 @@
 package com.example.mobileapp2;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.Toast;
@@ -14,6 +16,8 @@ import com.example.mobileapp2.network.ApiClient;
 import com.example.mobileapp2.network.ApiService;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+
+import java.io.IOException;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -31,13 +35,11 @@ public class RegisterActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_register);
 
-        // Ánh xạ các TextInputLayout
         textFieldUsername = findViewById(R.id.textFieldUsername);
         textFieldFullName = findViewById(R.id.textFieldFullName);
         textFieldEmail = findViewById(R.id.textFieldEmail);
         textFieldPassword = findViewById(R.id.textFieldPassword);
 
-        // Ánh xạ các TextInputEditText
         editTextUsername = findViewById(R.id.editTextUsername);
         editTextFullName = findViewById(R.id.editTextFullName);
         editTextEmail = findViewById(R.id.editTextEmail);
@@ -47,27 +49,20 @@ public class RegisterActivity extends AppCompatActivity {
 
         apiService = ApiClient.getClient().create(ApiService.class);
 
-        buttonRegister.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                registerUser();
-            }
-        });
+        buttonRegister.setOnClickListener(v -> sendOtpAndProceed());
     }
 
-    private void registerUser() {
-        // Reset lỗi trước khi kiểm tra
+    private void sendOtpAndProceed() {
         textFieldUsername.setError(null);
         textFieldFullName.setError(null);
         textFieldEmail.setError(null);
         textFieldPassword.setError(null);
 
-        String username = editTextUsername.getText().toString().trim();
-        String fullName = editTextFullName.getText().toString().trim();
-        String email = editTextEmail.getText().toString().trim();
-        String password = editTextPassword.getText().toString().trim();
+        final String username = editTextUsername.getText().toString().trim();
+        final String fullName = editTextFullName.getText().toString().trim();
+        final String email = editTextEmail.getText().toString().trim();
+        final String password = editTextPassword.getText().toString().trim();
 
-        // Kiểm tra dữ liệu nhập vào
         boolean isValid = true;
         if (TextUtils.isEmpty(username)) {
             textFieldUsername.setError("Tên đăng nhập không được để trống");
@@ -87,34 +82,45 @@ public class RegisterActivity extends AppCompatActivity {
         }
 
         if (!isValid) {
-            return; // Dừng lại nếu có lỗi
+            return;
         }
 
-        // --- Gọi API đăng ký ---
-        RegisterRequest registerRequest = new RegisterRequest(username, email, password, fullName);
-        Call<AuthResponse> call = apiService.register(registerRequest);
+        // Sử dụng constructor mới để chỉ gửi email và fullName
+        RegisterRequest otpRequest = new RegisterRequest(email, fullName);
+        Call<AuthResponse> call = apiService.register(otpRequest);
 
         call.enqueue(new Callback<AuthResponse>() {
             @Override
             public void onResponse(Call<AuthResponse> call, Response<AuthResponse> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    AuthResponse authResponse = response.body();
-                    if (authResponse.isSuccess()) {
-                        Toast.makeText(RegisterActivity.this, "Đăng ký thành công!", Toast.LENGTH_SHORT).show();
-                        finish(); // Quay trở lại màn hình đăng nhập
-                    } else {
-                        // Hiển thị lỗi từ server
-                        Toast.makeText(RegisterActivity.this, "Đăng ký thất bại: " + authResponse.getMessage(), Toast.LENGTH_LONG).show();
-                    }
+                if (response.isSuccessful() && response.body() != null && response.body().isSuccess()) {
+                    Toast.makeText(RegisterActivity.this, "OTP đã được gửi. Vui lòng kiểm tra email.", Toast.LENGTH_SHORT).show();
+                    
+                    Intent intent = new Intent(RegisterActivity.this, OtpVerifyActivity.class);
+                    intent.putExtra("USER_EMAIL", email);
+                    intent.putExtra("USER_USERNAME", username);
+                    intent.putExtra("USER_PASSWORD", password);
+                    intent.putExtra("USER_FULLNAME", fullName);
+                    startActivity(intent);
+                    finish();
+
                 } else {
-                    // Hiển thị lỗi HTTP (ví dụ: 400 Bad Request)
-                    Toast.makeText(RegisterActivity.this, "Đăng ký thất bại: " + response.message(), Toast.LENGTH_LONG).show();
+                    int errorCode = response.code();
+                    String errorMessage = response.message();
+                    if (response.errorBody() != null) {
+                        try {
+                            errorMessage = response.errorBody().string();
+                        } catch (IOException e) {
+                            Log.e("RegisterActivity", "Error parsing error body", e);
+                        }
+                    }
+                    Log.e("RegisterActivity", "API Error: Code " + errorCode + " - " + errorMessage);
+                    Toast.makeText(RegisterActivity.this, "Gửi OTP thất bại. Mã lỗi: " + errorCode, Toast.LENGTH_LONG).show();
                 }
             }
 
             @Override
             public void onFailure(Call<AuthResponse> call, Throwable t) {
-                // Hiển thị lỗi kết nối
+                Log.e("RegisterActivity", "Network Failure: " + t.getMessage(), t);
                 Toast.makeText(RegisterActivity.this, "Lỗi kết nối: " + t.getMessage(), Toast.LENGTH_LONG).show();
             }
         });

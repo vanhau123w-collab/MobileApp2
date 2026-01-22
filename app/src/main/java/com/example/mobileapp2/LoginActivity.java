@@ -3,6 +3,7 @@ package com.example.mobileapp2;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
@@ -16,6 +17,8 @@ import com.example.mobileapp2.network.ApiClient;
 import com.example.mobileapp2.network.ApiService;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+
+import java.io.IOException;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -99,13 +102,24 @@ public class LoginActivity extends AppCompatActivity {
                         Toast.makeText(LoginActivity.this, "Đăng nhập thất bại: " + authResponse.getMessage(), Toast.LENGTH_LONG).show();
                     }
                 } else {
-                    // Lỗi từ server (vd: 401 Unauthorized)
-                    Toast.makeText(LoginActivity.this, "Đăng nhập thất bại: Sai email hoặc mật khẩu.", Toast.LENGTH_LONG).show();
+                    // Ghi lại log lỗi chi tiết hơn
+                    int errorCode = response.code();
+                    String errorMessage = response.message();
+                    if (response.errorBody() != null) {
+                        try {
+                            errorMessage = response.errorBody().string();
+                        } catch (IOException e) {
+                            Log.e("LoginActivity", "Error parsing error body", e);
+                        }
+                    }
+                    Log.e("LoginActivity", "API Error: Code " + errorCode + " - " + errorMessage);
+                    Toast.makeText(LoginActivity.this, "Đăng nhập thất bại. Mã lỗi: " + errorCode, Toast.LENGTH_LONG).show();
                 }
             }
 
             @Override
             public void onFailure(Call<AuthResponse> call, Throwable t) {
+                Log.e("LoginActivity", "Network Failure: " + t.getMessage(), t);
                 Toast.makeText(LoginActivity.this, "Lỗi kết nối: " + t.getMessage(), Toast.LENGTH_LONG).show();
             }
         });

@@ -10,6 +10,9 @@ public class AuthResponse {
     @SerializedName("message")
     private String message;
 
+    @SerializedName("token") // Thêm annotation này
+    private String token; // Thêm trường token
+
     // You can add other fields from the response if needed, for example:
     // @SerializedName("data")
     // private UserData data;
@@ -20,6 +23,10 @@ public class AuthResponse {
 
     public String getMessage() {
         return message;
+    }
+
+    public String getToken() { // Thêm getter cho token
+        return token;
     }
 
     // public UserData getData() {
