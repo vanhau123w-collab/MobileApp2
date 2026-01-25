@@ -29,7 +29,7 @@ public class LoginActivity extends AppCompatActivity {
     private TextInputLayout textFieldEmail, textFieldPassword;
     private TextInputEditText editTextEmail, editTextPassword;
     private Button buttonLogin;
-    private TextView textViewRegister;
+    private TextView textViewRegister, textViewForgotPassword; // Thêm biến cho textViewForgotPassword
     private ApiService apiService;
 
     @Override
@@ -37,82 +37,67 @@ public class LoginActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
 
-        // Ánh xạ các TextInputLayout
+        // Ánh xạ
         textFieldEmail = findViewById(R.id.textFieldEmail);
         textFieldPassword = findViewById(R.id.textFieldPassword);
-
-        // Ánh xạ các TextInputEditText
         editTextEmail = findViewById(R.id.editTextEmail);
         editTextPassword = findViewById(R.id.editTextPassword);
-        
         buttonLogin = findViewById(R.id.buttonLogin);
         textViewRegister = findViewById(R.id.textViewRegister);
+        textViewForgotPassword = findViewById(R.id.textViewForgotPassword); // Ánh xạ textViewForgotPassword
 
         apiService = ApiClient.getClient().create(ApiService.class);
 
-        buttonLogin.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                loginUser();
-            }
-        });
+        buttonLogin.setOnClickListener(v -> loginUser());
 
         textViewRegister.setOnClickListener(v -> {
             startActivity(new Intent(LoginActivity.this, RegisterActivity.class));
         });
+
+        // Thêm trình xử lý sự kiện click
+        textViewForgotPassword.setOnClickListener(v -> {
+            startActivity(new Intent(LoginActivity.this, ForgotPasswordActivity.class));
+        });
     }
 
     private void loginUser() {
-        // Reset lỗi trước khi kiểm tra
         textFieldEmail.setError(null);
         textFieldPassword.setError(null);
 
         String email = editTextEmail.getText().toString().trim();
         String password = editTextPassword.getText().toString().trim();
 
-        // Kiểm tra dữ liệu nhập vào
-        boolean isValid = true;
         if (TextUtils.isEmpty(email)) {
             textFieldEmail.setError("Email không được để trống");
-            isValid = false;
+            return;
         }
         if (TextUtils.isEmpty(password)) {
             textFieldPassword.setError("Mật khẩu không được để trống");
-            isValid = false;
+            return;
         }
 
-        if (!isValid) {
-            return; // Dừng lại nếu có lỗi
-        }
-
-        // --- Gọi API đăng nhập ---
         LoginRequest loginRequest = new LoginRequest(email, password);
         Call<AuthResponse> call = apiService.login(loginRequest);
 
         call.enqueue(new Callback<AuthResponse>() {
             @Override
             public void onResponse(Call<AuthResponse> call, Response<AuthResponse> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    AuthResponse authResponse = response.body();
-                    if (authResponse.isSuccess()) {
-                        Toast.makeText(LoginActivity.this, "Đăng nhập thành công!", Toast.LENGTH_SHORT).show();
-                        startActivity(new Intent(LoginActivity.this, MainActivity.class));
-                        finish(); // Ngăn người dùng quay lại màn hình đăng nhập
-                    } else {
-                        Toast.makeText(LoginActivity.this, "Đăng nhập thất bại: " + authResponse.getMessage(), Toast.LENGTH_LONG).show();
-                    }
+                if (response.isSuccessful() && response.body() != null && response.body().isSuccess()) {
+                    Toast.makeText(LoginActivity.this, "Đăng nhập thành công!", Toast.LENGTH_SHORT).show();
+                    // TODO: Save JWT token here
+                    startActivity(new Intent(LoginActivity.this, MainActivity.class));
+                    finish();
                 } else {
-                    // Ghi lại log lỗi chi tiết hơn
                     int errorCode = response.code();
-                    String errorMessage = response.message();
-                    if (response.errorBody() != null) {
+                    String errorMessage = "An error occurred";
+                    if(response.errorBody() != null) {
                         try {
                             errorMessage = response.errorBody().string();
                         } catch (IOException e) {
-                            Log.e("LoginActivity", "Error parsing error body", e);
+                            e.printStackTrace();
                         }
                     }
-                    Log.e("LoginActivity", "API Error: Code " + errorCode + " - " + errorMessage);
+                    Log.e("LoginActivity", "API Error: " + errorCode + " - " + errorMessage);
                     Toast.makeText(LoginActivity.this, "Đăng nhập thất bại. Mã lỗi: " + errorCode, Toast.LENGTH_LONG).show();
                 }
             }
